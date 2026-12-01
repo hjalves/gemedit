@@ -7,7 +7,10 @@ at 1024 bytes), so a document is edited one paragraph at a time.
 - **Paragraph** = one gemtext line (text, heading, link, list item, quote), or a
   whole ```` ``` ```` block. Blank lines aren't paragraphs; each paragraph
   remembers how many follow it, so the file's layout survives edits.
-- **View mode** `/view/<doc>`: the page as is, plus a footer link to edit mode.
+- **View mode** `/view/<doc>`: the page as is, plus footer links to edit mode and
+  to the source: `/source/<doc>` shows the gemtext in a code block (lines starting
+  with ```` ``` ```` get one leading space, since gemtext has no escape) and links
+  to `/raw/<doc>`, the exact file as `text/plain`.
 - **Edit mode** `/edit/<doc>`: an `✏️ ¶n` link under every paragraph. It opens a
   menu: append text (to a code block: append lines), insert a paragraph before
   or after, delete (with a confirmation page). Plus "insert at the beginning".

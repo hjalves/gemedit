@@ -12,6 +12,7 @@ follow it, so the file keeps its layout.
 URLs
   /                          list of documents, create a new one
   /view/<doc>                view mode: the page as is, plus an "edit" footer
+  /source/<doc>, /raw/<doc>  the gemtext in a code block / as text/plain
   /edit/<doc>                edit mode: an edit link under every paragraph
   /edit/<doc>/<ver>/<n>      menu for paragraph n (append, insert, delete)
   /edit/<doc>/<ver>/<n>/append|before|after|delete[/yes]
@@ -272,7 +273,36 @@ def view(request, doc):
     fences = sum(1 for line in body.split("\n") if line.startswith("```"))
     if fences % 2:
         body += "\n```"
-    return page(f"{body}\n\n────\n=> /edit/{doc} ✏️ Edit this page\n=> / All documents\n")
+    return page(f"{body}\n\n────\n=> /edit/{doc} ✏️ Edit this page\n"
+                f"=> /source/{doc} 📜 View page source\n=> / All documents\n")
+
+
+@app.route(f"/source/(?P<doc>{NAME_RE})")
+def source(request, doc):
+    try:
+        text, _ = load(doc)
+    except FileNotFoundError:
+        return Response(Status.NOT_FOUND, "No such document")
+    # Gemtext has no escape: any line starting with ``` toggles preformatting,
+    # even inside a block. Shift those lines by one space so they show as text.
+    shifted = sum(1 for line in text.split("\n") if line.startswith("```"))
+    lines = [" " + line if line.startswith("```") else line
+             for line in text.rstrip("\n").split("\n")]
+    note = (f"Lines starting with ``` are shown with one extra leading space "
+            f"(gemtext can't escape them); the raw file has none.\n\n" if shifted else "")
+    return page(f"# Source of {doc}.gmi\n\n{note}"
+                f"```gemtext source of {doc}.gmi\n" + "\n".join(lines) + "\n```\n\n"
+                f"=> /raw/{doc} 📄 Raw file (plain text, exact)\n"
+                f"=> /view/{doc} 👁️ Back to the page\n")
+
+
+@app.route(f"/raw/(?P<doc>{NAME_RE})")
+def raw(request, doc):
+    try:
+        text, _ = load(doc)
+    except FileNotFoundError:
+        return Response(Status.NOT_FOUND, "No such document")
+    return Response(Status.SUCCESS, "text/plain; charset=utf-8", text)
 
 
 @app.route(f"/edit/(?P<doc>{NAME_RE})")
