@@ -285,12 +285,9 @@ def source(request, doc):
         return Response(Status.NOT_FOUND, "No such document")
     # Gemtext has no escape: any line starting with ``` toggles preformatting,
     # even inside a block. Shift those lines by one space so they show as text.
-    shifted = sum(1 for line in text.split("\n") if line.startswith("```"))
     lines = [" " + line if line.startswith("```") else line
              for line in text.rstrip("\n").split("\n")]
-    note = (f"Lines starting with ``` are shown with one extra leading space "
-            f"(gemtext can't escape them); the raw file has none.\n\n" if shifted else "")
-    return page(f"# Source of {doc}.gmi\n\n{note}"
+    return page(f"# Source of {doc}.gmi\n\n"
                 f"```gemtext source of {doc}.gmi\n" + "\n".join(lines) + "\n```\n\n"
                 f"=> /raw/{doc} 📄 Raw file (plain text, exact)\n"
                 f"=> /view/{doc} 👁️ Back to the page\n")
