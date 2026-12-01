@@ -14,6 +14,8 @@ at 1024 bytes), so a document is edited one paragraph at a time.
 - **Edit mode** `/edit/<doc>`: an `✏️ ¶n` link under every paragraph. It opens a
   menu: append text (to a code block: append lines), insert a paragraph before
   or after, delete (with a confirmation page). Plus "insert at the beginning".
+- **Delete this page** (edit-mode footer, with a confirmation page) moves the file
+  to `<docs>/.trash/<doc>-<timestamp>.gmi`; move it back to restore it.
 - Inserted text is raw gemtext (`# `, `=> `, `* `, `> `, ```` ``` ````); input with
   several lines becomes several paragraphs. Inserting list items, links or quotes
   next to the same kind leaves no blank line between them.

@@ -17,6 +17,7 @@ URLs
   /edit/<doc>/<ver>/<n>      menu for paragraph n (append, insert, delete)
   /edit/<doc>/<ver>/<n>/append|before|after|delete[/yes]
   /edit/<doc>/<ver>/start    insert at the very beginning
+  /edit/<doc>/<ver>/delete-page[/yes]   move the page to <docs>/.trash/
 
 <ver> is a short hash of the file. An action whose hash no longer matches the
 file (someone else edited it, or a stale page from history) is refused, so a
@@ -29,6 +30,7 @@ GEMEDIT_EDITORS is set (comma-separated SHA256 fingerprints as shown on
 import hashlib
 import os
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -321,7 +323,8 @@ def edit(request, doc):
         out.append(f"=> {base}/{n} ✏️ ¶{n}")
         out.append("")
     out += ["────", f"Editing {doc}.gmi ({len(paras)} paragraph{'' if len(paras) == 1 else 's'}).",
-            f"=> /view/{doc} 👁️ Done: back to view mode"]
+            f"=> /view/{doc} 👁️ Done: back to view mode",
+            f"=> {base}/delete-page 🗑️ Delete this page"]
     return page("\n".join(out))
 
 
@@ -432,6 +435,31 @@ def para_delete_yes(request, doc, ver, n):
                                     else max(paras[i - 1].blank_after, removed.blank_after, 1))
     save(doc, lead, paras)
     return Response(Status.REDIRECT_TEMPORARY, f"/edit/{doc}")
+
+
+@app.route(f"/edit/(?P<doc>{NAME_RE})/(?P<ver>[0-9a-f]+)/delete-page")
+def page_delete(request, doc, ver):
+    err, parsed = open_for_edit(request, doc, ver)
+    if err:
+        return err
+    _, paras = parsed
+    return page(f"# Delete {doc}.gmi?\n\n"
+                f"The whole page ({len(paras)} paragraph{'' if len(paras) == 1 else 's'}) "
+                f"goes to the trash and disappears from the list.\n\n"
+                f"=> /edit/{doc}/{ver}/delete-page/yes 🗑️ Yes, delete the page\n"
+                f"=> /edit/{doc} ↩️ No, back to edit mode\n")
+
+
+@app.route(f"/edit/(?P<doc>{NAME_RE})/(?P<ver>[0-9a-f]+)/delete-page/yes")
+def page_delete_yes(request, doc, ver):
+    err, _ = open_for_edit(request, doc, ver)
+    if err:
+        return err
+    # Not really deleted: moved to <docs>/.trash/<doc>-<timestamp>.gmi, restore by moving it back.
+    trash = os.path.join(DOCS_DIR, ".trash")
+    os.makedirs(trash, exist_ok=True)
+    os.replace(doc_path(doc), os.path.join(trash, f"{doc}-{time.strftime('%Y%m%d-%H%M%S')}.gmi"))
+    return Response(Status.REDIRECT_TEMPORARY, "/")
 
 
 @app.route("/whoami")
