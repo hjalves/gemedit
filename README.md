@@ -34,3 +34,28 @@ them Jetforce makes a throwaway self-signed certificate), `GEMEDIT_EDITORS`.
 
 `test/gemget.py URL [--cert]` is a tiny client for poking at it (makes requests to
 localhost:1968; `--cert` uses `test/client-*.pem`, made with openssl and not in git).
+
+## Deployment (atom)
+
+`gemini://gemedit.hjalves.dev/` runs on atom as the **user** service
+`gemedit.service` of `dk`, listening on :1968. NPM's Gemini SNI router on :1965
+(`/srv/nginx-proxy-manager/data/nginx/custom/stream.conf`, see hjalves/gemini-capsule)
+sends `gemedit.hjalves.dev` there. DNS: `gemedit.hjalves.dev` is a DNS-only
+CNAME to home (Cloudflare's proxied wildcard can't carry Gemini).
+
+`deploy/install.sh` (from this repo, on a machine that can `ssh dk@atom`) copies
+the app to `~/apps/gemedit`, installs `deploy/gemedit.service` into
+`~/.config/systemd/user/`, runs `sync.sh` (uv, own CPython in `.python/`) and
+restarts the service. On the first run it also creates:
+
+- `cert.pem` / `key.pem`: self-signed for gemedit.hjalves.dev, valid ~100 years.
+  Clients trust it on first use, so **keep these files** (they're in the nightly
+  restic backup and the hjalves/atom snapshot). SHA-256:
+  `15:89:B1:5F:09:D6:BD:59:0E:76:00:31:87:E6:37:DC:FE:6A:F9:6F:F9:58:22:C8:83:8D:6A:EA:A5:59:4F:C0`
+- `editors.env`: `GEMEDIT_EDITORS=` (empty, so nobody may edit). Put the
+  fingerprints from `/whoami` there, comma-separated, then
+  `systemctl --user restart gemedit`.
+- `data/docs/welcome.gmi` if there are no documents yet.
+
+The documents are in `~/apps/gemedit/data/docs/` (backed up nightly with the rest
+of `/home/dk`). Logs: `journalctl --user -u gemedit`.

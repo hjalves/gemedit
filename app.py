@@ -23,7 +23,7 @@ paragraph number always means the paragraph you saw.
 
 Viewing is open to everyone. Editing needs a client certificate; if
 GEMEDIT_EDITORS is set (comma-separated SHA256 fingerprints as shown on
-/whoami), only those certificates may edit.
+/whoami), only those certificates may edit; set but empty means nobody.
 """
 import hashlib
 import os
@@ -35,7 +35,10 @@ from urllib.parse import quote
 from jetforce import GeminiServer, JetforceApplication, Response, Status
 
 DOCS_DIR = os.environ.get("GEMEDIT_DOCS", "docs")
-EDITORS = {f.strip().upper() for f in os.environ.get("GEMEDIT_EDITORS", "").split(",") if f.strip()}
+# Unset: any client certificate may edit (handy locally). Set, even empty: only these.
+_editors = os.environ.get("GEMEDIT_EDITORS")
+EDITORS = None if _editors is None else {
+    f.strip().upper() for f in _editors.split(",") if f.strip()}
 NAME_RE = r"[a-z0-9][a-z0-9_-]{0,39}"
 GEMTEXT = "text/gemini; charset=utf-8"
 
@@ -197,7 +200,7 @@ def editor_check(request):
     fp = request.environ.get("TLS_CLIENT_HASH")
     if not fp:
         return Response(Status.CLIENT_CERTIFICATE_REQUIRED, "Editing needs a client certificate")
-    if EDITORS and fp.upper() not in EDITORS:
+    if EDITORS is not None and fp.upper() not in EDITORS:
         return Response(Status.CERTIFICATE_NOT_AUTHORISED, "This certificate may not edit")
     return None
 
@@ -409,17 +412,19 @@ def whoami(request):
     fp = request.environ.get("TLS_CLIENT_HASH")
     if not fp:
         return Response(Status.CLIENT_CERTIFICATE_REQUIRED, "Pick a client certificate")
-    may = "yes" if not EDITORS or fp.upper() in EDITORS else "no"
+    may = "yes" if EDITORS is None or fp.upper() in EDITORS else "no"
     return page(f"# Your certificate\n\nName: {request.environ.get('REMOTE_USER') or '(none)'}\n"
                 f"Fingerprint: {fp}\nMay edit: {may}\n\n=> / Back\n")
 
 
 if __name__ == "__main__":
+    # Under systemd the certificate and key come in via LoadCredential.
+    creds = os.environ.get("CREDENTIALS_DIRECTORY")
     GeminiServer(
         app,
         host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "1968")),
         hostname=os.environ.get("GEMEDIT_HOSTNAME", "localhost"),
-        certfile=os.environ.get("GEMEDIT_CERT"),
-        keyfile=os.environ.get("GEMEDIT_KEY"),
+        certfile=os.environ.get("GEMEDIT_CERT") or (creds and os.path.join(creds, "cert.pem")),
+        keyfile=os.environ.get("GEMEDIT_KEY") or (creds and os.path.join(creds, "key.pem")),
     ).run()

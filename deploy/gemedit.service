@@ -1,0 +1,33 @@
+[Unit]
+Description=gemedit: paragraph-based gemtext editor for gemedit.hjalves.dev (Jetforce, :1968, behind NPM SNI router on :1965)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apps/gemedit
+ExecStart=%h/apps/gemedit/.venv/bin/python %h/apps/gemedit/app.py
+# TLS cert/key live next to the app (key mode 600); systemd hands a copy to the service.
+LoadCredential=cert.pem:%h/apps/gemedit/cert.pem
+LoadCredential=key.pem:%h/apps/gemedit/key.pem
+Environment=PORT=1968
+Environment=GEMEDIT_HOSTNAME=gemedit.hjalves.dev
+Environment=GEMEDIT_DOCS=%h/apps/gemedit/data/docs
+# Who may edit: GEMEDIT_EDITORS=SHA256:...,SHA256:... (empty = nobody). Not in git.
+EnvironmentFile=%h/apps/gemedit/editors.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0022
+Restart=on-failure
+RestartSec=5
+
+# Namespace-based sandboxing (ProtectSystem, ProtectHome, PrivateTmp, ...) is unavailable to
+# user services here: Ubuntu sets kernel.apparmor_restrict_unprivileged_userns=1.
+# The seccomp-based restrictions below still apply.
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target
