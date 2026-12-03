@@ -42,6 +42,12 @@ localhost:1968; `--cert` uses `test/client-*.pem`, made with openssl and not in 
 
 ## Deployment (atom)
 
+**Since 2026-12-03 gemedit.hjalves.dev is no longer routed**: gemedit now runs as
+part of [django-gemini](https://github.com/hjalves/django-gemini) at
+`gemini://app.hjalves.dev/gemedit/`, open to anyone with a client certificate.
+`gemedit.service` still runs on :1968, but NPM's SNI router doesn't send anything
+to it. The rest of this section describes the setup as it was.
+
 `gemini://gemedit.hjalves.dev/` runs on atom as the **user** service
 `gemedit.service` of `dk`, listening on :1968. NPM's Gemini SNI router on :1965
 (`/srv/nginx-proxy-manager/data/nginx/custom/stream.conf`, see hjalves/gemini-capsule)
